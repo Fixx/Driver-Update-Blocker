@@ -46,7 +46,432 @@ from datetime import datetime, timedelta
 import winreg
 
 APP_NAME = "Surucu Kilidi"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
+
+SUPPORTED_LANGS = ("tr", "en")
+CURRENT_LANG = "tr"
+
+
+def detect_system_lang():
+    try:
+        lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        if (lang_id & 0xFF) == 0x1F:  # LANG_TURKISH
+            return "tr"
+    except Exception:
+        pass
+    return "en"
+
+
+STRINGS = {
+    "tr": {
+        "app_name": "Sürücü Kilidi",
+        "win_title": "%s v%s  -  Windows'un sürücüyü değiştirmesini engelle",
+        "err_no_hwids": "Bu aygıtın donanım ID'si bulunamadı.",
+        "log_already_listed": "  zaten listeye ekli: %s",
+        "log_added": "  eklendi [%s] = %s",
+        "log_removed": "  silindi [%s] = %s",
+        "log_remove_warn": "  UYARI: [%s] silinemedi (yetki mi?)",
+        "log_old_removed": "  eski değer kaldırıldı: %s",
+        "log_old_restored": "  eski değer geri yazıldı: %s = %s",
+        "log_subkey_deleted": "  alt anahtar silindi: DenyDeviceIDs",
+        "err_no_media": "Ses sınıfında (MEDIA) hiç aygıt bulunamadı.",
+        "err_no_match": "Eşleşen aygıt yok: %s",
+        "log_auto_picked": "Otomatik seçilen aygıt: %s",
+        "log_no_realtek": "UYARI: Realtek ses aygıtı bulunamadı, ilk aygıt seçiliyor: %s",
+        "err_no_inf": "Geri yüklenecek sürücü paketi (oemXX.inf) kayıtlı değil. Kendi sürücünü kendin kurman gerekiyor.",
+        "err_inf_missing": "%s sürücü deposunda bulunamadı. Kendi sürücünü (ör. AAF Optimus) tekrar kurman gerekiyor.",
+        "log_temp_unlock_restore": "Kilit geçici olarak kaldırılıyor (sürücü kurulumu için)...",
+        "log_restoring": "Sürücü geri yükleniyor: %s",
+        "log_relocking": "Kilit yeniden uygulanacak...",
+        "log_no_entries": "Kayıtlı kilit yok. Önce --block ile bir aygıt kilitle.",
+        "log_dev_missing": "UYARI: kayıtlı aygıt artık bulunamadı: %s",
+        "log_lock_lost": "UYARI: kilit kaybolmuş (%s) -> yeniden uygulanacak",
+        "log_relock_fail": "Kilit yeniden konamadı: %s",
+        "log_driver_changed": "SÜRÜCÜ DEĞİŞMİŞ: %s | seninki: %s %s (%s) | şimdi: %s %s (%s)",
+        "log_restore_fail": "Geri yükleme başarısız: %s",
+        "log_check_ok": "Sorun yok: %s -> %s %s (%s)",
+        "log_wd_installed": "Denetim görevi oluşturuldu.",
+        "log_wd_install_fail": "Denetim görevi oluşturulamadı: %s",
+        "log_wd_interval": "Her 60 dakikada bir çalışacak: %s",
+        "log_wd_removed": "Denetim görevi silindi.",
+        "log_wd_remove_fail": "Denetim görevi silinemedi: %s",
+        "wu_off": "KAPALI - Windows hiçbir cihaz için sürücü araması yapmıyor",
+        "wu_on": "AÇIK - Windows sürücü araması yapabilir (varsayılan ayar)",
+        "wu_default": "varsayılan / ayarlanmamış",
+        "log_gp_ok": "Politika yenilendi.",
+        "log_gp_fail": "gpupdate hata verdi: %d",
+        "log_wu_on": "Windows Update sürücü araması AÇIK (eski haline döndürüldü).",
+        "log_wu_off": "Windows Update sürücü araması KAPALI. Dikkat: bu TÜM sistemi etkiler.",
+        "shortcut_name": "Surucu Kilidi.lnk",
+        "shortcut_desc": "Windows un surucunu degistirmesini engeller",
+        "log_sc_fail": "Kısayol oluşturulamadı: %s",
+        "log_sc_admin_fail": "Kısayola 'yönetici olarak çalıştır' eklenemedi: %s",
+        "log_sc_ok": "Masaüstüne kısayol oluşturuldu: %s",
+        "row_status": "Koruma durumu",
+        "row_device": "Hedef aygıt",
+        "row_current_driver": "Şu anki sürücü",
+        "row_locked_driver": "Kilitleme anındaki sürücün",
+        "row_denied_ids": "Yasaklı donanım ID",
+        "row_retroactive": "Zaten kurulu cihazları sökme",
+        "row_watchdog": "Otomatik denetim görevi",
+        "row_wu_search": "Windows Update sürücü araması",
+        "devices_header": "Ses aygıtları  (kilitlemek istediğini seç)",
+        "col_status": "Durum",
+        "col_device": "Aygıt",
+        "col_provider": "Sürücü",
+        "col_version": "Sürüm",
+        "col_inf": "INF",
+        "state_locked": "KİLİTLİ",
+        "state_unlocked": "açık",
+        "btn_lock": "Kilitle",
+        "btn_unlock": "Kilidi Kaldır (Geri Al)",
+        "btn_temp": "10 Dakika Geçici Aç",
+        "btn_restore": "Sürücümü Geri Yükle",
+        "btn_check": "Şimdi Denetle",
+        "btn_watch": "Otomatik Denetim: %s",
+        "state_on": "AÇIK",
+        "state_off": "KAPALI",
+        "btn_gpupdate": "Politikayı Yenile",
+        "btn_shortcut": "Masaüstü Kısayolu",
+        "btn_refresh": "Yenile",
+        "log_title": "İşlem günlüğü",
+        "need_admin_msg": "Bu işlem için yönetici yetkisi gerekli.\n\nProgram yönetici olarak yeniden başlatılsın mı?",
+        "log_no_admin": "Yetki verilmedi, işlem yapılmadı.",
+        "log_enum_err": "Aygıtlar okunamadı: %s",
+        "banner_nodev_t": "AYGIT BULUNAMADI",
+        "banner_nodev_s": "Listede ses aygıtı bulunamadı.",
+        "banner_nolock_t": "KORUMA YOK",
+        "banner_nolock_s": "Windows Update sürücüyü istediği zaman değiştirebilir.",
+        "banner_changed_t": "KİLİT VAR AMA SÜRÜCÜ DEĞİŞMİŞ",
+        "banner_changed_s": "Kurulu sürücü, kilitlediğimiz sürücüyle aynı değil. 'Sürücümü Geri Yükle' düğmesini kullan.",
+        "banner_retro_t": "KİLİT VAR - RİSKLİ AYAR",
+        "banner_retro_s": "'Zaten kurulu cihazları sökme' AÇIK: Windows mevcut cihazı kaldırabilir.",
+        "banner_ok_t": "KORUMA AKTİF",
+        "banner_ok_s": "Windows bu cihaza yeni sürücü kuramaz. Kendi sürücün güvende.",
+        "banner_ro_suffix": "     (Yetkisiz mod: değişiklik yapamazsın)",
+        "val_temp_left": "GEÇİCİ AÇIK - %d dk sonra tekrar kilitlenecek",
+        "val_relocking": "Tekrar kilitleniyor...",
+        "val_status_active": "AKTİF  (%d donanım ID yasaklı)",
+        "val_status_off": "KAPALI",
+        "val_driver_fmt": "%s   |   sürüm %s   |   %s",
+        "val_snap_same": "   (kurulu olanla aynı)",
+        "val_snap_diff": "   (KURULU OLANDAN FARKLI)",
+        "val_snap_none": "kayıt yok - önce 'Kilitle' düğmesine bas",
+        "val_retro_safe": "HAYIR - güvenli",
+        "val_retro_risky": "EVET - riskli!",
+        "val_wd_on": "KURULU (her saat kontrol eder)",
+        "val_wd_off": "kurulu değil",
+        "footer_fmt": "Son güncelleme: %s   -   ekran kendiliğinden yenilenir   -   v%s",
+        "log_status_err": "Durum okunamadı: %s",
+        "msg_select_device": "Önce listeden bir aygıt seç.",
+        "msg_already_locked": "Bu aygıt zaten kilitli.",
+        "ask_lock": "Aygıt kilitlenecek:\n\n   %s\n\nDonanım ID'leri Windows'un 'sürücü yüklenemez' listesine eklenecek.\nWindows Update artık bu cihaza sürücü kuramayacak.\n\nOnaylıyor musun?",
+        "err_lock_fail": "Kilitlenemedi: %s",
+        "msg_lock_done": "Kilitleme tamamlandı.\n\nÜstteki bant yeşil olmalı. Artık Windows bu cihaza sürücü kuramaz.",
+        "msg_not_locked": "Bu aygıt zaten kilitli değil.",
+        "ask_unlock": "Kilit kaldırılacak:\n\n   %s\n\nWindows Update tekrar bu cihaza sürücü kurabilir.\n\nEmin misin?",
+        "err_unlock_fail": "Kilit kaldırılamadı: %s",
+        "msg_unlock_done": "Kilit kaldırıldı.",
+        "msg_not_locked_install": "Bu aygıt zaten kilitli değil; sürücüyü şimdi kurabilirsin.",
+        "ask_temp": "Kilit %d dakikalığına kaldırılacak.\n\nŞimdi kendi sürücünü (ör. AAF Optimus) kurabilirsin.\nProgram açık kalsın; süre bitince kilit geri konur.",
+        "msg_temp_done": "Kilit %d dakikalığına kaldırıldı.\n\nSürücüyü şimdi kur. Program açık kalsın; süre bitince kilit geri konur.",
+        "log_temp_missing": "Geçici açılma bitti ama aygıt bulunamadı.",
+        "log_relocked": "Kilit geri kondu.",
+        "log_relock_err": "Kilit geri konamadı: %s",
+        "msg_temp_expired": "Süre doldu, kilit geri kondu.",
+        "msg_no_backup": "Bu aygıt için kayıtlı sürücü yedeği yok.\n\nÖnce 'Kilitle' düğmesiyle kaydet; Windows sürücüyü değiştirirse bu düğmeyle geri yüklersin.",
+        "ask_restore": "Geri yüklenecek sürücü:\n\n   %s   sürüm %s   (%s)\n\nOnaylıyor musun?",
+        "err_restore_fail": "Geri yükleme hatası: %s",
+        "msg_check_problems": "Sorun bulundu:\n\n - %s\n\nGerekirse 'Sürücümü Geri Yükle' düğmesini kullan.",
+        "msg_check_ok": "Her şey yolunda.\n\nKilitler yerinde, sürücün değişmemiş.",
+        "ask_wd_remove": "Otomatik denetim görevi SİLİNECEK.\n\nWindows sürücünü değiştirirse artık kendiliğinden geri yüklenmez.\n\nEmin misin?",
+        "ask_wd_install": "Otomatik denetim KURULACAK.\n\nArka planda her saat kontrol eder; Windows sürücünü değiştirdiyse kaydettiği sürücüyü geri yükler.\n\nOnaylıyor musun?",
+        "msg_gp_done": "Politikalar yenilendi.",
+        "ask_shortcut": "Masaüstüne kısayol oluşturulsun mu?\n\n(Çift tıkladığında yönetici olarak açılır)",
+        "msg_shortcut_done": "Masaüstüne kısayol oluşturuldu.",
+        "log_started": "Program başladı.   Yönetici yetkisi: %s",
+        "yes_cap": "VAR",
+        "no_cap": "YOK",
+        "log_lang_changed": "Dil değiştirildi: Türkçe",
+        "cli_no_media": "Ses sınıfında (MEDIA) aygıt bulunamadı.",
+        "cli_inst": "     aygıt örneği : %s",
+        "cli_hwid": "     donanım id   : %s",
+        "cli_pol": "Kısıtlama politikası (DenyDeviceIDs)      : %s",
+        "cli_retro": "Zaten kurulu cihazları sökme (Retroactive): %s",
+        "cli_retro_bad": "AÇIK  <-- kötü, cihazını sökebilir!",
+        "cli_retro_good": "kapalı (doğru olan budur)",
+        "cli_denied_hdr": "Yasaklanan donanım ID'leri:",
+        "cli_no_denied": "Yasaklanan donanım ID'si yok.",
+        "cli_state_hdr": "Program kaydı: %d aygıt (%s)",
+        "cli_wu_lbl": "Windows Update sürücü araması : %s",
+        "cli_wd_lbl": "Otomatik denetim görevi       : %s",
+        "cli_wd_inst": "KURULU",
+        "cli_wd_none": "yok",
+        "cli_desc": "%s v%s - belirli bir donanım için Windows'un sürücü değiştirmesini engeller.",
+        "cli_epilog": "Örnekler:\n"
+                      "  driver_lock.py                       grafik arayüz\n"
+                      "  driver_lock.py --lang en             İngilizce arayüz\n"
+                      "  driver_lock.py --list                ses cihazlarını listele\n"
+                      "  driver_lock.py --block               Realtek ses cihazını kilitle\n"
+                      "  driver_lock.py --status              kilit durumunu göster\n"
+                      "  driver_lock.py --check               sürücün hâlâ yerinde mi\n"
+                      "  driver_lock.py --unblock             kilidi kaldır (geri al)\n"
+                      "  driver_lock.py --temp-unlock 10      10 dk kilidi kaldır\n",
+        "arg_list": "ses cihazlarını listele",
+        "arg_status": "kilit/politika durumunu göster",
+        "arg_block": "seçili aygıtı kilitle",
+        "arg_unblock": "seçili aygıtın kilidini kaldır",
+        "arg_unblock_all": "tüm kilitleri kaldır",
+        "arg_temp_metavar": "DAKIKA",
+        "arg_temp": "kilidi N dakika kaldır, sonra geri koy",
+        "arg_check": "sürücü/kilit denetimi yap",
+        "arg_restore_auto": "--check ile birlikte: sürücü değiştiyse geri yükle",
+        "arg_restore": "kayıtlı sürücü paketini geri yükle",
+        "arg_watchdog": "saatlik otomatik denetim görevi",
+        "arg_wu": "Windows Update sürücü araması (TÜM sistemi etkiler!)",
+        "arg_shortcut": "masaüstüne kısayol ekle",
+        "arg_gpupdate": "politikaları hemen yenile (gpupdate /force)",
+        "arg_id": "aygıt örneği veya donanım ID'si (belirterek seçmek için)",
+        "arg_dry": "hiçbir şey yazmadan ne yapacağını göster",
+        "arg_no_elevate": "yönetici olmaya çalışma",
+        "arg_lang": "arayüz ve çıktı dili (tr veya en)",
+        "cli_ro_gui": "Yönetici yetkisi verilmedi; arayüz salt-okunur çalışacak.",
+        "cli_need_admin": "HATA: bu işlem için yönetici yetkisi gerekli (UAC penceresini onayla).",
+        "cli_dev": "Aygıt        : %s",
+        "cli_locked_ok": "KİLİTLENDİ. Kesinleştirmek için: python driver_lock.py --gpupdate veya bilgisayarı yeniden başlat.",
+        "cli_dry_none": "DRY-RUN: hiçbir şey yazılmadı.",
+        "cli_unlocked_ok": "KİLİT KALDIRILDI.",
+        "cli_dry_nodel": "DRY-RUN: hiçbir şey silinmedi.",
+        "cli_all_unlocked": "TÜM KİLİTLER KALDIRILDI.",
+        "cli_temp_ok": "Kilit %d dakikalığına kaldırıldı. Şimdi kendi sürücünü kurabilirsin.",
+        "cli_temp_keep": "Bu pencereyi KAPATMA; süre bitince kilit geri konacak.",
+        "cli_wu_status": "Windows Update sürücü araması: %s",
+        "cli_err": "HATA: %s",
+    },
+    "en": {
+        "app_name": "Driver Lock",
+        "win_title": "%s v%s  -  Prevent Windows from changing your driver",
+        "err_no_hwids": "No hardware IDs found for this device.",
+        "log_already_listed": "  already in deny list: %s",
+        "log_added": "  added [%s] = %s",
+        "log_removed": "  removed [%s] = %s",
+        "log_remove_warn": "  WARNING: could not remove [%s] (permissions?)",
+        "log_old_removed": "  removed previous value: %s",
+        "log_old_restored": "  restored previous value: %s = %s",
+        "log_subkey_deleted": "  deleted subkey: DenyDeviceIDs",
+        "err_no_media": "No audio devices (MEDIA class) found.",
+        "err_no_match": "No matching device found: %s",
+        "log_auto_picked": "Auto-selected device: %s",
+        "log_no_realtek": "WARNING: No Realtek audio device found, selecting first device: %s",
+        "err_no_inf": "No driver package (oemXX.inf) recorded to restore. Please install your driver manually.",
+        "err_inf_missing": "%s was not found in the driver store. Please reinstall your driver (e.g., AAF Optimus) manually.",
+        "log_temp_unlock_restore": "Temporarily removing lock for driver installation...",
+        "log_restoring": "Restoring driver: %s",
+        "log_relocking": "Re-applying driver lock...",
+        "log_no_entries": "No locked devices recorded. Lock a device first with --block.",
+        "log_dev_missing": "WARNING: recorded device is no longer present: %s",
+        "log_lock_lost": "WARNING: lock missing (%s) -> re-applying",
+        "log_relock_fail": "Could not re-apply lock: %s",
+        "log_driver_changed": "DRIVER CHANGED: %s | yours: %s %s (%s) | now: %s %s (%s)",
+        "log_restore_fail": "Restore failed: %s",
+        "log_check_ok": "OK: %s -> %s %s (%s)",
+        "log_wd_installed": "Watchdog scheduled task created.",
+        "log_wd_install_fail": "Could not create watchdog task: %s",
+        "log_wd_interval": "Will run every 60 minutes: %s",
+        "log_wd_removed": "Watchdog task removed.",
+        "log_wd_remove_fail": "Could not remove watchdog task: %s",
+        "wu_off": "OFF - Windows does not search for drivers for any device",
+        "wu_on": "ON - Windows may search for drivers (default)",
+        "wu_default": "default / not set",
+        "log_gp_ok": "Policy refreshed.",
+        "log_gp_fail": "gpupdate failed with code: %d",
+        "log_wu_on": "Windows Update driver search ON (restored to previous state).",
+        "log_wu_off": "Windows Update driver search OFF. Note: this affects the ENTIRE system.",
+        "shortcut_name": "Driver Lock.lnk",
+        "shortcut_desc": "Prevents Windows from changing your driver",
+        "log_sc_fail": "Could not create shortcut: %s",
+        "log_sc_admin_fail": "Could not set 'Run as administrator' on shortcut: %s",
+        "log_sc_ok": "Desktop shortcut created: %s",
+        "row_status": "Protection status",
+        "row_device": "Target device",
+        "row_current_driver": "Current driver",
+        "row_locked_driver": "Locked driver snapshot",
+        "row_denied_ids": "Blocked hardware IDs",
+        "row_retroactive": "Remove installed devices",
+        "row_watchdog": "Auto-check task",
+        "row_wu_search": "Windows Update driver search",
+        "devices_header": "Audio devices  (select one to lock)",
+        "col_status": "Status",
+        "col_device": "Device",
+        "col_provider": "Provider",
+        "col_version": "Version",
+        "col_inf": "INF",
+        "state_locked": "LOCKED",
+        "state_unlocked": "unlocked",
+        "btn_lock": "Lock Device",
+        "btn_unlock": "Unlock (Revert)",
+        "btn_temp": "Temp Unlock (10 min)",
+        "btn_restore": "Restore My Driver",
+        "btn_check": "Check Now",
+        "btn_watch": "Auto-Check: %s",
+        "state_on": "ON",
+        "state_off": "OFF",
+        "btn_gpupdate": "Refresh Policy",
+        "btn_shortcut": "Desktop Shortcut",
+        "btn_refresh": "Refresh",
+        "log_title": "Activity log",
+        "need_admin_msg": "Administrator privileges are required for this action.\n\nRestart the application as Administrator?",
+        "log_no_admin": "Permission not granted; action cancelled.",
+        "log_enum_err": "Could not read devices: %s",
+        "banner_nodev_t": "NO DEVICE FOUND",
+        "banner_nodev_s": "No audio devices found in the list.",
+        "banner_nolock_t": "NO PROTECTION",
+        "banner_nolock_s": "Windows Update can change this driver at any time.",
+        "banner_changed_t": "LOCKED BUT DRIVER CHANGED",
+        "banner_changed_s": "Installed driver differs from the locked snapshot. Use 'Restore My Driver'.",
+        "banner_retro_t": "LOCKED - RISKY SETTING",
+        "banner_retro_s": "Retroactive removal is ON: Windows may uninstall the current device.",
+        "banner_ok_t": "PROTECTION ACTIVE",
+        "banner_ok_s": "Windows cannot install a new driver for this device. Your driver is safe.",
+        "banner_ro_suffix": "     (Read-only mode: run as Administrator to make changes)",
+        "val_temp_left": "TEMP UNLOCKED - re-locking in %d min",
+        "val_relocking": "Re-locking...",
+        "val_status_active": "ACTIVE  (%d hardware ID(s) blocked)",
+        "val_status_off": "OFF",
+        "val_driver_fmt": "%s   |   version %s   |   %s",
+        "val_snap_same": "   (matches installed)",
+        "val_snap_diff": "   (DIFFERS FROM INSTALLED)",
+        "val_snap_none": "none recorded - click 'Lock Device' first",
+        "val_retro_safe": "NO - safe",
+        "val_retro_risky": "YES - risky!",
+        "val_wd_on": "INSTALLED (checks hourly)",
+        "val_wd_off": "not installed",
+        "footer_fmt": "Last updated: %s   -   auto-refreshes   -   v%s",
+        "log_status_err": "Could not read status: %s",
+        "msg_select_device": "Select a device from the list first.",
+        "msg_already_locked": "This device is already locked.",
+        "ask_lock": "Lock device:\n\n   %s\n\nIts hardware IDs will be added to Windows' 'deny driver install' policy.\nWindows Update will no longer be able to install drivers for this device.\n\nProceed?",
+        "err_lock_fail": "Failed to lock: %s",
+        "msg_lock_done": "Device locked.\n\nThe top banner should now be green. Windows can no longer install drivers for this device.",
+        "msg_not_locked": "This device is not currently locked.",
+        "ask_unlock": "Unlock device:\n\n   %s\n\nWindows Update will be able to install drivers for this device again.\n\nAre you sure?",
+        "err_unlock_fail": "Failed to unlock: %s",
+        "msg_unlock_done": "Lock removed.",
+        "msg_not_locked_install": "This device is not locked; you can install your driver right now.",
+        "ask_temp": "The lock will be removed for %d minutes.\n\nYou can now install your own driver (e.g., AAF Optimus).\nKeep this window open; the lock will be re-applied when the timer ends.",
+        "msg_temp_done": "Lock removed for %d minutes.\n\nInstall your driver now. Keep this window open; the lock will be re-applied automatically.",
+        "log_temp_missing": "Temporary unlock ended, but the device was not found.",
+        "log_relocked": "Lock re-applied.",
+        "log_relock_err": "Could not re-apply lock: %s",
+        "msg_temp_expired": "Time expired; the lock has been re-applied.",
+        "msg_no_backup": "No saved driver snapshot found for this device.\n\nLock it first to save a snapshot; if Windows changes your driver, use this button to restore it.",
+        "ask_restore": "Driver to restore:\n\n   %s   version %s   (%s)\n\nProceed?",
+        "err_restore_fail": "Restore error: %s",
+        "msg_check_problems": "Issues found:\n\n - %s\n\nUse 'Restore My Driver' if needed.",
+        "msg_check_ok": "Everything looks good.\n\nLocks are active and your driver has not changed.",
+        "ask_wd_remove": "The scheduled auto-check task will be REMOVED.\n\nYour driver will no longer be restored automatically if Windows changes it.\n\nAre you sure?",
+        "ask_wd_install": "The scheduled auto-check task will be INSTALLED.\n\nIt checks every hour in the background and restores your saved driver if Windows changes it.\n\nProceed?",
+        "msg_gp_done": "Policies refreshed.",
+        "ask_shortcut": "Create a desktop shortcut?\n\n(Automatically runs as Administrator when double-clicked)",
+        "msg_shortcut_done": "Desktop shortcut created.",
+        "log_started": "Application started.   Administrator privileges: %s",
+        "yes_cap": "YES",
+        "no_cap": "NO",
+        "log_lang_changed": "Language changed: English",
+        "cli_no_media": "No audio devices (MEDIA class) found.",
+        "cli_inst": "     instance id  : %s",
+        "cli_hwid": "     hardware id  : %s",
+        "cli_pol": "Restriction policy (DenyDeviceIDs)          : %s",
+        "cli_retro": "Retroactive removal (DenyDeviceIDsRetroactive): %s",
+        "cli_retro_bad": "ON  <-- risky, may remove your device!",
+        "cli_retro_good": "off (recommended)",
+        "cli_denied_hdr": "Blocked hardware IDs:",
+        "cli_no_denied": "No blocked hardware IDs.",
+        "cli_state_hdr": "Recorded state: %d device(s) (%s)",
+        "cli_wu_lbl": "Windows Update driver search : %s",
+        "cli_wd_lbl": "Auto-check scheduled task    : %s",
+        "cli_wd_inst": "INSTALLED",
+        "cli_wd_none": "none",
+        "cli_desc": "%s v%s - prevents Windows from changing the driver for a specific hardware device.",
+        "cli_epilog": "Examples:\n"
+                      "  driver_lock.py                       launch GUI\n"
+                      "  driver_lock.py --lang tr             launch GUI in Turkish\n"
+                      "  driver_lock.py --list                list audio devices\n"
+                      "  driver_lock.py --block               lock Realtek audio device\n"
+                      "  driver_lock.py --status              show lock status\n"
+                      "  driver_lock.py --check               verify driver is unchanged\n"
+                      "  driver_lock.py --unblock             remove lock (revert)\n"
+                      "  driver_lock.py --temp-unlock 10      temporarily unlock for 10 min\n",
+        "arg_list": "list audio devices",
+        "arg_status": "show lock/policy status",
+        "arg_block": "lock selected device",
+        "arg_unblock": "unlock selected device",
+        "arg_unblock_all": "remove all locks",
+        "arg_temp_metavar": "MINUTES",
+        "arg_temp": "remove lock for N minutes, then re-lock",
+        "arg_check": "check driver and lock integrity",
+        "arg_restore_auto": "with --check: auto-restore if driver changed",
+        "arg_restore": "restore saved driver package",
+        "arg_watchdog": "hourly scheduled auto-check task",
+        "arg_wu": "Windows Update driver search (affects ENTIRE system!)",
+        "arg_shortcut": "create desktop shortcut",
+        "arg_gpupdate": "refresh policies immediately (gpupdate /force)",
+        "arg_id": "device instance ID or hardware ID (to select a specific device)",
+        "arg_dry": "preview actions without writing anything",
+        "arg_no_elevate": "do not request elevation",
+        "arg_lang": "UI and output language (tr or en)",
+        "cli_ro_gui": "Administrator privileges not granted; GUI will run in read-only mode.",
+        "cli_need_admin": "ERROR: Administrator privileges required for this action (confirm UAC prompt).",
+        "cli_dev": "Device       : %s",
+        "cli_locked_ok": "LOCKED. To enforce immediately: python driver_lock.py --gpupdate or reboot.",
+        "cli_dry_none": "DRY-RUN: nothing was written.",
+        "cli_unlocked_ok": "LOCK REMOVED.",
+        "cli_dry_nodel": "DRY-RUN: nothing was deleted.",
+        "cli_all_unlocked": "ALL LOCKS REMOVED.",
+        "cli_temp_ok": "Lock removed for %d minute(s). You can now install your own driver.",
+        "cli_temp_keep": "DO NOT close this window; the lock will be re-applied when time expires.",
+        "cli_wu_status": "Windows Update driver search: %s",
+        "cli_err": "ERROR: %s",
+    },
+}
+
+
+def t(key, *args):
+    table = STRINGS.get(CURRENT_LANG, STRINGS["tr"])
+    msg = table.get(key, STRINGS["tr"].get(key, key))
+    if args:
+        return msg % args
+    return msg
+
+
+def app_title_name():
+    return t("app_name")
+
+
+def init_lang(cli_lang=None):
+    global CURRENT_LANG
+    if cli_lang in SUPPORTED_LANGS:
+        CURRENT_LANG = cli_lang
+        return CURRENT_LANG
+    saved = load_state().get("lang")
+    if saved in SUPPORTED_LANGS:
+        CURRENT_LANG = saved
+        return CURRENT_LANG
+    CURRENT_LANG = detect_system_lang()
+    return CURRENT_LANG
+
+
+def set_lang(lang):
+    global CURRENT_LANG
+    if lang not in SUPPORTED_LANGS:
+        return
+    CURRENT_LANG = lang
+    try:
+        state = load_state()
+        state["lang"] = lang
+        save_state(state)
+    except OSError:
+        pass
 
 # exe olarak mi calisiyoruz, python scripti olarak mi?
 FROZEN = bool(getattr(sys, "frozen", False))
@@ -410,7 +835,7 @@ def add_lock(dev, log=echo, dry=False):
     """Cihazin donanim ID'lerini 'yuklenemez' listesine ekler."""
     ids = [h for h in dev["hardware_ids"] if h]
     if not ids:
-        raise RuntimeError("Bu aygitin donanim ID'si bulunamadi.")
+        raise RuntimeError(t("err_no_hwids"))
     state = load_state()
     existing = denied_entries()
     taken = {v.lower() for v in existing.values()}
@@ -420,7 +845,7 @@ def add_lock(dev, log=echo, dry=False):
     added = []
     for hwid in ids:
         if hwid.lower() in taken:
-            log("  zaten listeye ekli: %s" % hwid)
+            log(t("log_already_listed", hwid))
             continue
         name = next_value_name(used)
         used.add(name)
@@ -428,7 +853,7 @@ def add_lock(dev, log=echo, dry=False):
         if not dry:
             with reg_open(POLICY_LIST, write=True, create=True) as k:
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, hwid)
-        log("  eklendi [%s] = %s" % (name, hwid))
+        log(t("log_added", name, hwid))
     if dry:
         return added
     # politikayi etkinlestir; AMA zaten kurulu olan cihazi sokmesini engelle
@@ -467,9 +892,9 @@ def remove_lock(dev, log=echo, dry=False):
                 removed.append(name)
             elif reg_del_value(POLICY_LIST, name):
                 removed.append(name)
-                log("  silindi [%s] = %s" % (name, value))
+                log(t("log_removed", name, value))
             else:
-                log("  UYARI: [%s] silinemedi (yetki mi?)" % name)
+                log(t("log_remove_warn", name))
     if dry:
         return removed
     state["entries"].pop(dev["instance_id"], None)
@@ -481,13 +906,13 @@ def remove_lock(dev, log=echo, dry=False):
                 old = prev.pop(nm)
                 if old is None:
                     reg_del_value(POLICY_ROOT, nm)
-                    log("  eski deger kaldirildi: %s" % nm)
+                    log(t("log_old_removed", nm))
                 else:
                     reg_set_dword(POLICY_ROOT, nm, old)
-                    log("  eski deger geri yazildi: %s = %s" % (nm, old))
+                    log(t("log_old_restored", nm, old))
         if state.get("created_list_key") and not denied_entries():
             reg_delete_key(POLICY_LIST)
-            log("  alt anahtar silindi: DenyDeviceIDs")
+            log(t("log_subkey_deleted"))
         state["created_list_key"] = False
     save_state(state)
     return removed
@@ -497,7 +922,7 @@ def pick_device(args_id=None, log=echo):
     """--id verilmisse onu, yoksa Realtek ses aygitini (ALC1220) secmeye calisir."""
     devices = enumerate_devices()
     if not devices:
-        raise RuntimeError("Ses sinifinda (MEDIA) hic aygit bulunamadi.")
+        raise RuntimeError(t("err_no_media"))
     if args_id:
         want = args_id.lower()
         for dev in devices:
@@ -509,13 +934,13 @@ def pick_device(args_id=None, log=echo):
         for dev in devices:
             if want in dev["instance_id"].lower() or any(want in h.lower() for h in dev["hardware_ids"]):
                 return dev
-        raise RuntimeError("Eslesen aygit yok: %s" % args_id)
+        raise RuntimeError(t("err_no_match", args_id))
     realtek = [d for d in devices if looks_like_realtek_audio(d)]
     if realtek:
         best = max(realtek, key=lambda d: len(d["hardware_ids"][0]) if d["hardware_ids"] else 0)
-        log("Otomatik secilen aygit: %s" % best["name"])
+        log(t("log_auto_picked", best["name"]))
         return best
-    log("UYARI: Realtek ses aygiti bulunamadi, ilk aygit seciliyor: %s" % devices[0]["name"])
+    log(t("log_no_realtek", devices[0]["name"]))
     return devices[0]
 
 
@@ -528,18 +953,16 @@ def restore_driver(dev, log=echo):
     snap = entry.get("snapshot") or {}
     inf = snap.get("inf_path") or dev["inf_path"]
     if not inf:
-        raise RuntimeError("Geri yuklenecek surucu paketi (oemXX.inf) kayitli degil. "
-                           "Kendi surucunu kendin kurman gerekiyor.")
+        raise RuntimeError(t("err_no_inf"))
     root = os.environ.get("SystemRoot", r"C:\Windows")
     path = os.path.join(root, "INF", inf)
     if not os.path.exists(path):
-        raise RuntimeError("%s surucu deposunda bulunamadi. Kendi surucunu "
-                           "(AAF Optimus) tekrar kurman gerekiyor." % inf)
+        raise RuntimeError(t("err_inf_missing", inf))
     was_locked = is_device_locked(dev)
     if was_locked:
-        log("Kilit gecici olarak kaldiriliyor (surucu kurulumu icin)...")
+        log(t("log_temp_unlock_restore"))
         remove_lock(dev, log=log)
-    log("Surucu geri yukleniyor: %s" % path)
+    log(t("log_restoring", path))
     rc, out, err = run_cmd(["pnputil", "/add-driver", path, "/install"])
     for line in (out or "").splitlines():
         if line.strip():
@@ -548,7 +971,7 @@ def restore_driver(dev, log=echo):
         if line.strip():
             log("  pnputil: %s" % line.strip())
     if was_locked:
-        log("Kilit yeniden uygulanacak...")
+        log(t("log_relocking"))
         fresh = find_device(dev["instance_id"]) or dev
         add_lock(fresh, log=log)
     return rc == 0
@@ -561,36 +984,36 @@ def check_all(log=echo, auto_restore=False):
     state = load_state()
     problems = []
     if not state["entries"]:
-        log("Kayitli kilit yok. Once --block ile bir aygit kilitle.")
+        log(t("log_no_entries"))
         return problems
     for inst, entry in list(state["entries"].items()):
         dev = find_device(inst)
         snap = entry.get("snapshot", {})
         if dev is None:
-            log("UYARI: kayitli aygit artik bulunamadi: %s" % inst)
+            log(t("log_dev_missing", inst))
             problems.append(inst)
             continue
         if not is_device_locked(dev):
-            log("UYARI: kilit kaybolmus (%s) -> yeniden uygulanacak" % dev["name"])
+            log(t("log_lock_lost", dev["name"]))
             try:
                 add_lock(dev, log=log)
             except Exception as exc:
-                log("Kilit yeniden konamadi: %s" % exc)
+                log(t("log_relock_fail", exc))
         same = (dev["version"] == snap.get("version") and
                 dev["inf_path"] == snap.get("inf_path"))
         if not same:
-            log("SURUCU DEGISMIS: %s | seninki: %s %s (%s) | simdi: %s %s (%s)" % (
-                dev["name"], snap.get("provider"), snap.get("version"), snap.get("inf_path"),
-                dev["provider"], dev["version"], dev["inf_path"]))
+            log(t("log_driver_changed",
+                  dev["name"], snap.get("provider"), snap.get("version"), snap.get("inf_path"),
+                  dev["provider"], dev["version"], dev["inf_path"]))
             if auto_restore:
                 try:
                     restore_driver(dev, log=log)
                 except Exception as exc:
-                    log("Geri yukleme basarisiz: %s" % exc)
+                    log(t("log_restore_fail", exc))
             problems.append(inst)
         else:
-            log("Sorun yok: %s -> %s %s (%s)" % (dev["name"], dev["provider"],
-                                                 dev["version"], dev["inf_path"]))
+            log(t("log_check_ok", dev["name"], dev["provider"],
+                  dev["version"], dev["inf_path"]))
     return problems
 
 
@@ -608,18 +1031,18 @@ def watchdog_install(log=echo):
            "/sc", "MINUTE", "/mo", "60", "/ru", "SYSTEM", "/rl", "HIGHEST", "/tr", tr]
     rc, out, err = run_cmd(cmd)
     ok = rc == 0
-    log("Denetim gorevi olusturuldu." if ok else
-        "Denetim gorevi olusturulamadi: %s" % (err or out or "").strip())
+    log(t("log_wd_installed") if ok else
+        t("log_wd_install_fail", (err or out or "").strip()))
     if ok:
-        log("Her 60 dakikada bir calisacak: %s" % tr)
+        log(t("log_wd_interval", tr))
     return ok
 
 
 def watchdog_remove(log=echo):
     rc, out, err = run_cmd(["schtasks", "/delete", "/tn", TASK_NAME, "/f"])
     ok = rc == 0
-    log("Denetim gorevi silindi." if ok else
-        "Denetim gorevi silinamadi: %s" % (err or out or "").strip())
+    log(t("log_wd_removed") if ok else
+        t("log_wd_remove_fail", (err or out or "").strip()))
     return ok
 
 
@@ -640,10 +1063,10 @@ def wu_drivers_text():
     order = st.get("SearchOrderConfig")
     dn = st.get("DoNotIncludeDrivers")
     if dn == 1 or order == 0:
-        return "KAPALI - Windows hicbir cihaz icin surucu aramasi yapmiyor"
+        return t("wu_off")
     if order == 1:
-        return "ACIK - Windows surucu aramasi yapabilir (varsayilan ayar)"
-    return "varsayilan / ayarlanmamis"
+        return t("wu_on")
+    return t("wu_default")
 
 
 def gpupdate(log=echo):
@@ -653,7 +1076,7 @@ def gpupdate(log=echo):
     if text:
         for line in text.splitlines():
             log("  gpupdate: %s" % line.strip())
-    log("Politika yenilendi." if rc == 0 else "gpupdate hata verdi: %d" % rc)
+    log(t("log_gp_ok") if rc == 0 else t("log_gp_fail", rc))
     return rc == 0
 
 
@@ -673,11 +1096,11 @@ def wu_drivers_set(enable_search, log=echo):
             reg_del_value(WU_POLICY_KEY, "DoNotIncludeDrivers")
         else:
             reg_set_dword(WU_POLICY_KEY, "DoNotIncludeDrivers", prev_dn)
-        log("Windows Update surucu aramasi ACIK (eski haline donduruldu).")
+        log(t("log_wu_on"))
     else:
         reg_set_dword(WU_SEARCH_KEY, "SearchOrderConfig", 0)
         reg_set_dword(WU_POLICY_KEY, "DoNotIncludeDrivers", 1)
-        log("Windows Update surucu aramasi KAPALI. Dikkat: bu TUM sistemi etkiler.")
+        log(t("log_wu_off"))
     save_state(state)
     return wu_drivers_status()
 
@@ -694,7 +1117,7 @@ def make_shortcut(log=echo):
         desktop = os.path.join(os.path.expanduser("~"), "Desktop")
     if not desktop or not os.path.isdir(desktop):
         desktop = os.path.expanduser("~")
-    lnk = os.path.join(desktop, "Surucu Kilidi.lnk")
+    lnk = os.path.join(desktop, t("shortcut_name"))
     if FROZEN:
         target = APP_PATH
         args = ""
@@ -705,17 +1128,19 @@ def make_shortcut(log=echo):
         target = pyw if os.path.exists(pyw) else exe
         args = '"%s"' % APP_PATH
         icon = ""
+    desc = t("shortcut_desc")
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s');"
           "$s.TargetPath='%s';$s.Arguments='%s';$s.WorkingDirectory='%s';"
-          "$s.Description='Windows un surucunu degistirmesini engeller';$s.Save()"
+          "$s.Description='%s';$s.Save()"
           % (lnk.replace("'", "''"), target.replace("'", "''"),
-             args.replace("'", "''"), HERE.replace("'", "''")))
+             args.replace("'", "''"), HERE.replace("'", "''"),
+             desc.replace("'", "''")))
     if icon:
         ps = ps.replace("$s.Save()",
                         "$s.IconLocation='%s';$s.Save()" % icon.replace("'", "''"))
     rc, _out, err = run_cmd(["powershell", "-NoProfile", "-Command", ps])
     if rc != 0:
-        log("Kisayol olusturulamadi: %s" % (err or "").strip())
+        log(t("log_sc_fail", (err or "").strip()))
         return False
     # 0x15 bayragina 0x20 (= yonetici olarak calistir) bitini ekleriz
     try:
@@ -726,8 +1151,8 @@ def make_shortcut(log=echo):
                 fh.seek(0)
                 fh.write(data)
     except Exception as exc:
-        log("Kisayola 'yonetici olarak calistir' eklenemedi: %s" % exc)
-    log("Masaustune kisayol olusturuldu: %s" % lnk)
+        log(t("log_sc_admin_fail", exc))
+    log(t("log_sc_ok", lnk))
     return True
 
 
@@ -769,6 +1194,12 @@ def run_gui(selftest=False):
         return b
 
     class App(object):
+        ROW_KEYS = [
+            "row_status", "row_device", "row_current_driver",
+            "row_locked_driver", "row_denied_ids", "row_retroactive",
+            "row_watchdog", "row_wu_search",
+        ]
+
         def __init__(self, root):
             self.root = root
             self.devices = []
@@ -779,8 +1210,8 @@ def run_gui(selftest=False):
             self.countdown = 0
             self.temp_dev = None
             self.temp_until = None
-            root.title("%s v%s  -  Windows'un surucunu degistirmesini engelle"
-                       % (APP_NAME, APP_VERSION))
+            self.banner_color = C_BAD
+            root.title(t("win_title", t("app_name"), APP_VERSION))
             sw = root.winfo_screenwidth()
             sh = root.winfo_screenheight()
             w = max(700, min(1000, sw - 40))
@@ -796,6 +1227,7 @@ def run_gui(selftest=False):
             except Exception:
                 pass
             self._build()
+            self.apply_language()
             self.refresh_devices(first=True)
             self._timer()
             if selftest:
@@ -810,27 +1242,41 @@ def run_gui(selftest=False):
             self.banner_title = tk.Label(self.banner, text="", bg=C_BAD, fg="white",
                                          font=("Segoe UI", 17, "bold"))
             self.banner_sub = tk.Label(self.banner, text="", bg=C_BAD, fg="#ffecec",
-                                       font=("Segoe UI", 9), wraplength=900)
+                                       font=("Segoe UI", 9), wraplength=max(360, self.wrap + 140))
             self.banner_title.pack(pady=(13, 1))
             self.banner_sub.pack()
+
+            self.lang_box = tk.Frame(self.banner, bg=C_BAD, highlightbackground="#ffffff",
+                                     highlightthickness=1)
+            self.lang_box.place(relx=1.0, y=10, x=-12, anchor="ne")
+            self.b_lang_tr = tk.Button(
+                self.lang_box, text="TR", width=3, relief="flat", bd=0,
+                highlightthickness=0, font=("Segoe UI", 8, "bold"),
+                cursor="hand2", padx=4, pady=2,
+                command=lambda: self.set_language("tr"))
+            self.b_lang_en = tk.Button(
+                self.lang_box, text="EN", width=3, relief="flat", bd=0,
+                highlightthickness=0, font=("Segoe UI", 8, "bold"),
+                cursor="hand2", padx=4, pady=2,
+                command=lambda: self.set_language("en"))
+            self.b_lang_tr.pack(side="left")
+            self.b_lang_en.pack(side="left")
 
             card = tk.Frame(self.root, bg=C_CARD, highlightbackground=C_LINE,
                             highlightthickness=1)
             card.pack(fill="x", padx=14, pady=(12, 6))
             self.info_rows = {}
-            keys = ["Koruma durumu", "Hedef aygit", "Su anki surucu",
-                    "Kilitleme anindaki surucun", "Yasakli donanim ID",
-                    "Zaten kurulu cihazlari sokme", "Otomatik denetim gorevi",
-                    "Windows Update surucu aramasi"]
-            for i, key in enumerate(keys):
+            self.info_key_labels = {}
+            for i, key in enumerate(self.ROW_KEYS):
                 bg = C_CARD if i % 2 == 0 else C_ALT
-                k = tk.Label(card, text=key, bg=bg, fg=C_MUT, anchor="w",
+                k = tk.Label(card, text=t(key), bg=bg, fg=C_MUT, anchor="w",
                              font=("Segoe UI", 9), padx=10, pady=4)
                 v = tk.Label(card, text="-", bg=bg, fg=C_TEXT, anchor="w",
                              font=("Segoe UI", 9, "bold"), padx=10, pady=3,
                              wraplength=self.wrap, justify="left")
                 k.grid(row=i, column=0, sticky="w")
                 v.grid(row=i, column=1, sticky="w")
+                self.info_key_labels[key] = k
                 self.info_rows[key] = v
             card.grid_columnconfigure(0, minsize=215)
             card.grid_columnconfigure(1, weight=1)
@@ -841,15 +1287,15 @@ def run_gui(selftest=False):
             left = tk.Frame(body, bg=C_CARD, highlightbackground=C_LINE,
                             highlightthickness=1)
             left.pack(side="left", fill="both", expand=True)
-            tk.Label(left, text="Ses aygitlari  (kilitlemek istedigini sec)",
-                     bg=C_CARD, fg=C_TEXT, anchor="w",
-                     font=("Segoe UI", 9, "bold"), padx=8, pady=6).pack(fill="x")
+            self.lbl_devices = tk.Label(left, text="",
+                                        bg=C_CARD, fg=C_TEXT, anchor="w",
+                                        font=("Segoe UI", 9, "bold"), padx=8, pady=6)
+            self.lbl_devices.pack(fill="x")
             cols = ("durum", "ad", "saglayici", "surum", "inf")
             self.tree = ttk.Treeview(left, columns=cols, show="headings", height=8)
-            for c, t, w in (("durum", "Durum", 80), ("ad", "Aygit", 225),
-                            ("saglayici", "Surucu", 170), ("surum", "Surum", 100),
-                            ("inf", "INF", 80)):
-                self.tree.heading(c, text=t)
+            for c, w in (("durum", 80), ("ad", 225),
+                         ("saglayici", 170), ("surum", 100),
+                         ("inf", 80)):
                 self.tree.column(c, width=w, anchor="w")
             self.tree.tag_configure("on", foreground=C_OK)
             self.tree.tag_configure("off", foreground=C_MUT)
@@ -863,22 +1309,29 @@ def run_gui(selftest=False):
             right = tk.Frame(body, bg=C_BG, width=252)
             right.pack(side="right", fill="y", padx=(12, 0))
             right.pack_propagate(False)
-            flat(right, "Kilitle", "lock", self.on_block).pack(pady=(0, 6))
-            flat(right, "Kilidi Kaldir (Geri Al)", "unlock", self.on_unblock).pack(pady=(0, 6))
-            self.b_temp = flat(right, "10 Dakika Gecici Ac", "temp", self.on_temp)
+            self.b_lock = flat(right, "", "lock", self.on_block)
+            self.b_lock.pack(pady=(0, 6))
+            self.b_unlock = flat(right, "", "unlock", self.on_unblock)
+            self.b_unlock.pack(pady=(0, 6))
+            self.b_temp = flat(right, "", "temp", self.on_temp)
             self.b_temp.pack(pady=(0, 6))
-            flat(right, "Surucumu Geri Yukle", "blue", self.on_restore).pack(pady=(0, 6))
-            flat(right, "Simdi Denetle", "gray", self.on_check).pack(pady=(0, 6))
-            self.b_watch = flat(right, "Otomatik Denetim", "gray", self.on_watchdog)
+            self.b_restore = flat(right, "", "blue", self.on_restore)
+            self.b_restore.pack(pady=(0, 6))
+            self.b_check = flat(right, "", "gray", self.on_check)
+            self.b_check.pack(pady=(0, 6))
+            self.b_watch = flat(right, "", "gray", self.on_watchdog)
             self.b_watch.pack(pady=(0, 6))
-            flat(right, "Politikayi Yenile", "gray", self.on_gpupdate).pack(pady=(0, 6))
-            flat(right, "Masaustu Kisayolu", "gray", self.on_shortcut).pack(pady=(0, 6))
+            self.b_gpupdate = flat(right, "", "gray", self.on_gpupdate)
+            self.b_gpupdate.pack(pady=(0, 6))
+            self.b_shortcut = flat(right, "", "gray", self.on_shortcut)
+            self.b_shortcut.pack(pady=(0, 6))
 
             logf = tk.Frame(self.root, bg=C_CARD, highlightbackground=C_LINE,
                             highlightthickness=1)
             logf.pack(fill="x", padx=14, pady=(10, 4))
-            tk.Label(logf, text="Ilem günlüğü", bg=C_CARD, fg=C_MUT, anchor="w",
-                     font=("Segoe UI", 9, "bold"), padx=8, pady=4).pack(fill="x")
+            self.lbl_log = tk.Label(logf, text="", bg=C_CARD, fg=C_MUT, anchor="w",
+                                    font=("Segoe UI", 9, "bold"), padx=8, pady=4)
+            self.lbl_log.pack(fill="x")
             self.logbox = scrolledtext.ScrolledText(logf, height=4, wrap="word",
                                                     font=("Consolas", 9),
                                                     background="#fbfcfd", relief="flat")
@@ -890,7 +1343,47 @@ def run_gui(selftest=False):
             self.footer = tk.Label(foot, text="", bg=C_BG, fg=C_MUT, anchor="w",
                                    font=("Segoe UI", 8))
             self.footer.pack(side="left")
-            flat(foot, "Yenile", "gray", self.refresh_devices).pack(side="right")
+            self.b_refresh = flat(foot, "", "gray", self.refresh_devices)
+            self.b_refresh.pack(side="right")
+
+        def _style_lang_buttons(self):
+            c = self.banner_color
+            self.lang_box.configure(bg=c)
+            for code, btn in (("tr", self.b_lang_tr), ("en", self.b_lang_en)):
+                if CURRENT_LANG == code:
+                    btn.configure(bg="white", fg=c, activebackground="white", activeforeground=c)
+                else:
+                    btn.configure(bg=c, fg="white", activebackground=c, activeforeground="white")
+
+        def apply_language(self):
+            self.root.title(t("win_title", t("app_name"), APP_VERSION))
+            for key, lbl in self.info_key_labels.items():
+                lbl.configure(text=t(key))
+            self.lbl_devices.configure(text=t("devices_header"))
+            for c, k in (("durum", "col_status"), ("ad", "col_device"),
+                         ("saglayici", "col_provider"), ("surum", "col_version"),
+                         ("inf", "col_inf")):
+                self.tree.heading(c, text=t(k))
+            self.b_lock.configure(text=t("btn_lock"))
+            self.b_unlock.configure(text=t("btn_unlock"))
+            self.b_temp.configure(text=t("btn_temp"))
+            self.b_restore.configure(text=t("btn_restore"))
+            self.b_check.configure(text=t("btn_check"))
+            self.b_gpupdate.configure(text=t("btn_gpupdate"))
+            self.b_shortcut.configure(text=t("btn_shortcut"))
+            self.b_refresh.configure(text=t("btn_refresh"))
+            self.lbl_log.configure(text=t("log_title"))
+            self.b_watch.configure(text=t("btn_watch",
+                                          t("state_on") if self.watchdog_on else t("state_off")))
+            self._style_lang_buttons()
+
+        def set_language(self, lang):
+            if lang == CURRENT_LANG or lang not in SUPPORTED_LANGS:
+                return
+            set_lang(lang)
+            self.apply_language()
+            self.refresh_devices()
+            self.log(t("log_lang_changed"))
 
         # ---------------- yardimcilar ----------------
         def log(self, msg):
@@ -903,13 +1396,11 @@ def run_gui(selftest=False):
         def need_admin(self):
             if is_admin():
                 return True
-            if messagebox.askyesno(APP_NAME,
-                                   "Bu islem icin yonetici yetkisi gerekli.\n\n"
-                                   "Program yonetici olarak yeniden baslatilsin mi?"):
+            if messagebox.askyesno(t("app_name"), t("need_admin_msg")):
                 if relaunch_elevated():
                     self.root.destroy()
                     return False
-            self.log("Yetki verilmedi, islem yapilmadi.")
+            self.log(t("log_no_admin"))
             return False
 
         def current_device(self):
@@ -936,7 +1427,7 @@ def run_gui(selftest=False):
             try:
                 self.devices = enumerate_devices()
             except Exception as exc:
-                self.log("Aygitlar okunamadi: %s" % exc)
+                self.log(t("log_enum_err", exc))
                 self.devices = []
             keep = self.sel_inst
             self.tree.delete(*self.tree.get_children())
@@ -946,7 +1437,7 @@ def run_gui(selftest=False):
                 iid = self.tree.insert(
                     "", "end",
                     tags=("on" if locked else "off",),
-                    values=("KILITLI" if locked else "acik",
+                    values=(t("state_locked") if locked else t("state_unlocked"),
                             dev["name"][:44],
                             (dev["provider"] or "-")[:26],
                             dev["version"] or "-",
@@ -964,8 +1455,8 @@ def run_gui(selftest=False):
                     self.tree.see(iid)
                     break
             self.watchdog_on = watchdog_status()
-            self.b_watch.configure(text="Otomatik Denetim: %s"
-                                   % ("ACIK" if self.watchdog_on else "KAPALI"))
+            self.b_watch.configure(text=t("btn_watch",
+                                          t("state_on") if self.watchdog_on else t("state_off")))
             self.refresh_status()
 
         def on_select(self, _event=None):
@@ -989,26 +1480,28 @@ def run_gui(selftest=False):
             retro = pol["retroactive"]
 
             if dev is None:
-                color, title = C_MUT, "AYGIT BULUNAMADI"
-                sub = "Listede ses aygiti bulunamadi."
+                color, title = C_MUT, t("banner_nodev_t")
+                sub = t("banner_nodev_s")
             elif not locked:
-                color, title = C_BAD, "KORUMA YOK"
-                sub = "Windows Update surucunu istedigimiz zaman degistirebilir."
+                color, title = C_BAD, t("banner_nolock_t")
+                sub = t("banner_nolock_s")
             elif same is False:
-                color, title = C_WARN, "KILIT VAR AMA SURUCU DEGISMIS"
-                sub = "Kurulu surucu, kilitledigimiz surucuyle ayni degil. 'Surucumu Geri Yukle' dugmesini kullan."
+                color, title = C_WARN, t("banner_changed_t")
+                sub = t("banner_changed_s")
             elif retro == 1:
-                color, title = C_WARN, "KILIT VAR - RISKLI AYAR"
-                sub = "'Zaten kurulu cihazlari sokme' ACIK: Windows mevcut cihazi kaldirabilir."
+                color, title = C_WARN, t("banner_retro_t")
+                sub = t("banner_retro_s")
             else:
-                color, title = C_OK, "KORUMA AKTIF"
-                sub = "Windows bu cihaza yeni surucu kuramaz. Kendi surucun guvende."
+                color, title = C_OK, t("banner_ok_t")
+                sub = t("banner_ok_s")
             if not is_admin():
-                sub += "     (Yetkisiz mod: degisiklik yapamazsin)"
+                sub += t("banner_ro_suffix")
+            self.banner_color = color
             for w in (self.banner, self.banner_title, self.banner_sub):
                 w.configure(bg=color)
             self.banner_title.configure(text=title)
             self.banner_sub.configure(text=sub)
+            self._style_lang_buttons()
 
             def setrow(key, text, fg=C_TEXT):
                 self.info_rows[key].configure(text=text, fg=fg)
@@ -1016,136 +1509,122 @@ def run_gui(selftest=False):
             if self.temp_until:
                 left = (self.temp_until - datetime.now()).total_seconds()
                 if left > 0:
-                    setrow("Koruma durumu",
-                           "GECICI ACIK - %d dk sonra tekrar kilitlenecek"
-                           % int(left // 60), C_WARN)
+                    setrow("row_status", t("val_temp_left", int(left // 60)), C_WARN)
                 else:
-                    setrow("Koruma durumu", "Tekrar kilitleniyor...", C_WARN)
+                    setrow("row_status", t("val_relocking"), C_WARN)
             else:
-                setrow("Koruma durumu",
-                       ("AKTIF  (%d donanim ID yasakli)" % len(locked_ids)) if locked
-                       else "KAPALI",
+                setrow("row_status",
+                       t("val_status_active", len(locked_ids)) if locked
+                       else t("val_status_off"),
                        C_OK if locked else C_BAD)
-            setrow("Hedef aygit", dev["name"] if dev else "-")
-            setrow("Su anki surucu",
-                   "%s   |   surum %s   |   %s" % (dev["provider"] or "?",
-                                                   dev["version"] or "?",
-                                                   dev["inf_path"] or "?")
+            setrow("row_device", dev["name"] if dev else "-")
+            setrow("row_current_driver",
+                   t("val_driver_fmt",
+                     dev["provider"] or "?",
+                     dev["version"] or "?",
+                     dev["inf_path"] or "?")
                    if dev else "-")
             if snap:
-                txt = "%s   |   surum %s   |   %s" % (snap.get("provider") or "?",
-                                                      snap.get("version") or "?",
-                                                      snap.get("inf_path") or "?")
-                txt += "   (kurulu olanla ayni)" if same else "   (KURULU OLANDAN FARKLI)"
-                setrow("Kilitleme anindaki surucun", txt,
-                       C_TEXT if same else C_WARN)
+                txt = t("val_driver_fmt",
+                        snap.get("provider") or "?",
+                        snap.get("version") or "?",
+                        snap.get("inf_path") or "?")
+                txt += t("val_snap_same") if same else t("val_snap_diff")
+                setrow("row_locked_driver", txt, C_TEXT if same else C_WARN)
             else:
-                setrow("Kilitleme anindaki surucun",
-                       "kayit yok - once 'Kilitle' dugmesine bas", C_MUT)
-            setrow("Yasakli donanim ID",
+                setrow("row_locked_driver", t("val_snap_none"), C_MUT)
+            setrow("row_denied_ids",
                    "\n".join(locked_ids) if locked_ids else "-",
                    C_TEXT if locked_ids else C_MUT)
-            setrow("Zaten kurulu cihazlari sokme",
-                   "HAYIR - guvenli" if retro != 1 else "EVET - riskli!",
+            setrow("row_retroactive",
+                   t("val_retro_safe") if retro != 1 else t("val_retro_risky"),
                    C_TEXT if retro != 1 else C_BAD)
-            setrow("Otomatik denetim gorevi",
-                   "KURULU (her saat kontrol eder)" if self.watchdog_on else "kurulu degil",
+            setrow("row_watchdog",
+                   t("val_wd_on") if self.watchdog_on else t("val_wd_off"),
                    C_OK if self.watchdog_on else C_MUT)
-            setrow("Windows Update surucu aramasi", wu_drivers_text())
+            setrow("row_wu_search", wu_drivers_text())
             self.footer.configure(
-                text="Son guncelleme: %s   -   ekran kendiliginden yenilenir   -   v%s"
-                     % (datetime.now().strftime("%H:%M:%S"), APP_VERSION))
+                text=t("footer_fmt", datetime.now().strftime("%H:%M:%S"), APP_VERSION))
 
         def _timer(self):
             try:
                 self.refresh_status()
             except Exception as exc:
-                self.log("Durum okunamadi: %s" % exc)
+                self.log(t("log_status_err", exc))
             self.ticks += 1
             if self.ticks % 12 == 0:
                 self.watchdog_on = watchdog_status()
-                self.b_watch.configure(text="Otomatik Denetim: %s"
-                                       % ("ACIK" if self.watchdog_on else "KAPALI"))
+                self.b_watch.configure(text=t("btn_watch",
+                                              t("state_on") if self.watchdog_on else t("state_off")))
             self.root.after(5000, self._timer)
 
         # ---------------- dugmeler ----------------
         def ask(self, question):
-            return messagebox.askyesno(APP_NAME, question)
+            return messagebox.askyesno(t("app_name"), question)
 
         def on_block(self):
             if not self.need_admin():
                 return
             dev = self.current_device()
             if not dev:
-                messagebox.showwarning(APP_NAME, "Once listeden bir aygit sec.")
+                messagebox.showwarning(t("app_name"), t("msg_select_device"))
                 return
             if is_device_locked(dev):
-                messagebox.showinfo(APP_NAME, "Bu aygit zaten kilitli.")
+                messagebox.showinfo(t("app_name"), t("msg_already_locked"))
                 return
-            if not self.ask("Aygit kilitlenecek:\n\n   %s\n\nDonanim ID'leri Windows'un "
-                            "'surucu yuklenemez' listesine eklenecek.\n"
-                            "Windows Update artik bu cihaza surucu kuramayacak.\n\n"
-                            "Onayliyor musun?" % dev["name"]):
+            if not self.ask(t("ask_lock", dev["name"])):
                 return
             try:
                 add_lock(dev, log=self.log)
                 gpupdate(log=self.log)
             except Exception as exc:
-                self.log("HATA: %s" % exc)
-                messagebox.showerror(APP_NAME, "Kilitlenemedi: %s" % exc)
+                self.log("ERROR: %s" % exc)
+                messagebox.showerror(t("app_name"), t("err_lock_fail", exc))
                 return
             self.refresh_devices()
-            messagebox.showinfo(APP_NAME, "Kilitleme tamamlandi.\n\n"
-                                          "Ustteki bant yesil olmali. Artik Windows "
-                                          "bu cihaza surucu kuramaz.")
+            messagebox.showinfo(t("app_name"), t("msg_lock_done"))
 
         def on_unblock(self):
             if not self.need_admin():
                 return
             dev = self.current_device()
             if not dev:
-                messagebox.showwarning(APP_NAME, "Once listeden bir aygit sec.")
+                messagebox.showwarning(t("app_name"), t("msg_select_device"))
                 return
             if not is_device_locked(dev):
-                messagebox.showinfo(APP_NAME, "Bu aygit zaten kilitli degil.")
+                messagebox.showinfo(t("app_name"), t("msg_not_locked"))
                 return
-            if not self.ask("Kilit kaldirilacak:\n\n   %s\n\n"
-                            "Windows Update tekrar bu cihaza surucu kurabilir.\n\n"
-                            "Emin misin?" % dev["name"]):
+            if not self.ask(t("ask_unlock", dev["name"])):
                 return
             try:
                 remove_lock(dev, log=self.log)
                 gpupdate(log=self.log)
             except Exception as exc:
-                self.log("HATA: %s" % exc)
-                messagebox.showerror(APP_NAME, "Kilit kaldirilamadi: %s" % exc)
+                self.log("ERROR: %s" % exc)
+                messagebox.showerror(t("app_name"), t("err_unlock_fail", exc))
                 return
             self.refresh_devices()
-            messagebox.showinfo(APP_NAME, "Kilit kaldirildi.")
+            messagebox.showinfo(t("app_name"), t("msg_unlock_done"))
 
         def on_temp(self):
             if not self.need_admin():
                 return
             dev = self.current_device()
             if not dev:
-                messagebox.showwarning(APP_NAME, "Once listeden bir aygit sec.")
+                messagebox.showwarning(t("app_name"), t("msg_select_device"))
                 return
             if not is_device_locked(dev):
-                messagebox.showinfo(APP_NAME, "Bu aygit zaten kilitli degil; "
-                                              "surucuyu simdi kurabilirsin.")
+                messagebox.showinfo(t("app_name"), t("msg_not_locked_install"))
                 return
             minutes = 10
-            if not self.ask("Kilit %d dakiligina kaldirilacak.\n\n"
-                            "Simdi kendi surucunu (AAF Optimus) kurabilirsin.\n"
-                            "Program acik kalsin; sure bitince kilit geri konur."
-                            % minutes):
+            if not self.ask(t("ask_temp", minutes)):
                 return
             try:
                 remove_lock(dev, log=self.log)
                 gpupdate(log=self.log)
             except Exception as exc:
-                self.log("HATA: %s" % exc)
-                messagebox.showerror(APP_NAME, "Kilit kaldirilamadi: %s" % exc)
+                self.log("ERROR: %s" % exc)
+                messagebox.showerror(t("app_name"), t("err_unlock_fail", exc))
                 return
             self.temp_until = datetime.now() + timedelta(minutes=minutes)
             self.sel_inst = dev["instance_id"]
@@ -1153,9 +1632,7 @@ def run_gui(selftest=False):
                              args=(dev["instance_id"], minutes * 60),
                              daemon=True).start()
             self.refresh_devices()
-            messagebox.showinfo(APP_NAME, "Kilit %d dakiligina kaldirildi.\n\n"
-                                          "Surucuyu simdi kur. Program acik kalsin; "
-                                          "sure bitince kilit geri konur." % minutes)
+            messagebox.showinfo(t("app_name"), t("msg_temp_done", minutes))
 
         def _relock(self, instance_id, seconds):
             def say(msg):
@@ -1163,73 +1640,67 @@ def run_gui(selftest=False):
             time.sleep(seconds)
             dev = find_device(instance_id)
             if not dev:
-                say("Gecici acilma bitti ama aygit bulunamadi.")
+                say(t("log_temp_missing"))
                 self.temp_until = None
                 return
             try:
                 add_lock(dev, log=say)
                 gpupdate(log=say)
-                say("Kilit geri kondu.")
+                say(t("log_relocked"))
             except Exception as exc:
-                say("Kilit geri konamadi: %s" % exc)
+                say(t("log_relock_err", exc))
             self.temp_until = None
             self.root.after(0, self.refresh_devices)
             self.root.after(0, lambda: messagebox.showinfo(
-                APP_NAME, "Sure doldu, kilit geri kondu."))
+                t("app_name"), t("msg_temp_expired")))
 
         def on_restore(self):
             if not self.need_admin():
                 return
             dev = self.current_device()
             if not dev:
-                messagebox.showwarning(APP_NAME, "Once listeden bir aygit sec.")
+                messagebox.showwarning(t("app_name"), t("msg_select_device"))
                 return
             entry = load_state()["entries"].get(dev["instance_id"])
             if not entry:
-                messagebox.showinfo(APP_NAME, "Bu aygit icin kayitli surucu yedegi yok.\n\n"
-                                              "Once 'Kilitle' dugmesiyle kaydet; "
-                                              "Windows surucuyu degistirirse bu dugmeyle "
-                                              "geri yuklersin.")
+                messagebox.showinfo(t("app_name"), t("msg_no_backup"))
                 return
             snap = entry.get("snapshot", {})
-            if not self.ask("Geri yuklenecek surucu:\n\n   %s   surum %s   (%s)\n\n"
-                            "Onayliyor musun?" % (snap.get("provider") or "?",
-                                                  snap.get("version") or "?",
-                                                  snap.get("inf_path") or "?")):
+            if not self.ask(t("ask_restore",
+                              snap.get("provider") or "?",
+                              snap.get("version") or "?",
+                              snap.get("inf_path") or "?")):
                 return
-            restore_driver(dev, log=self.log)
+            try:
+                restore_driver(dev, log=self.log)
+            except Exception as exc:
+                self.log("ERROR: %s" % exc)
+                messagebox.showerror(t("app_name"), t("err_restore_fail", exc))
+                return
             self.refresh_devices()
 
         def on_check(self):
             try:
                 problems = check_all(log=self.log)
             except Exception as exc:
-                self.log("HATA: %s" % exc)
+                self.log("ERROR: %s" % exc)
                 return
             self.refresh_devices()
             if problems:
-                messagebox.showwarning(APP_NAME, "Sorun bulundu:\n\n - "
-                                               + "\n - ".join(problems)
-                                               + "\n\nGerekirse 'Surucumu Geri Yukle' "
-                                                 "dugmesini kullan.")
+                messagebox.showwarning(t("app_name"),
+                                       t("msg_check_problems", "\n - ".join(problems)))
             else:
-                messagebox.showinfo(APP_NAME, "Her sey yolunda.\n\n"
-                                              "Kilitler yerinde, surucun degismemis.")
+                messagebox.showinfo(t("app_name"), t("msg_check_ok"))
 
         def on_watchdog(self):
             if not self.need_admin():
                 return
             if watchdog_status():
-                if not self.ask("Otomatik denetim gorevi SILINECEK.\n\n"
-                                "Windows surucunu degistirirse artik kendiliginden "
-                                "geri yuklenmez.\n\nEmin misin?"):
+                if not self.ask(t("ask_wd_remove")):
                     return
                 watchdog_remove(log=self.log)
             else:
-                if not self.ask("Otomatik denetim KURULACAK.\n\n"
-                                "Arka planda her saat kontrol eder; Windows surucunu "
-                                "degistirdiyse kaydettigi surucuyu geri yukler.\n\n"
-                                "Onayliyor musun?"):
+                if not self.ask(t("ask_wd_install")):
                     return
                 watchdog_install(log=self.log)
             self.refresh_devices()
@@ -1237,13 +1708,13 @@ def run_gui(selftest=False):
         def on_gpupdate(self):
             gpupdate(log=self.log)
             self.refresh_devices()
-            messagebox.showinfo(APP_NAME, "Politikalar yenilendi.")
+            messagebox.showinfo(t("app_name"), t("msg_gp_done"))
 
         def on_shortcut(self):
-            if not self.ask("Masasustune kisayol olusturulsun mu?\n\n"
-                            "(Cift tikladiginda yonetici olarak acilir)"):
+            if not self.ask(t("ask_shortcut")):
                 return
-            make_shortcut(log=self.log)
+            if make_shortcut(log=self.log):
+                messagebox.showinfo(t("app_name"), t("msg_shortcut_done"))
 
     root = tk.Tk()
     try:
@@ -1254,11 +1725,9 @@ def run_gui(selftest=False):
     except Exception:
         pass
     app = App(root)
-    app.log("Program basladi.   Yonetici yetkisi: %s"
-            % ("VAR" if is_admin() else "YOK"))
+    app.log(t("log_started", t("yes_cap") if is_admin() else t("no_cap")))
     root.mainloop()
     return 0
-
 
 
 # --------------------------------------------------------------------------
@@ -1267,81 +1736,83 @@ def run_gui(selftest=False):
 def print_devices():
     devices = enumerate_devices()
     if not devices:
-        echo("Ses sinifinda (MEDIA) aygit bulunamadi.")
+        echo(t("cli_no_media"))
         return
     for i, dev in enumerate(devices, 1):
         echo("%2d) %-32s | %-26s | %-13s | %-9s | %s" % (
             i, dev["name"][:32], (dev["provider"] or "-")[:26],
             (dev["version"] or "-")[:13], (dev["inf_path"] or "-")[:9],
-            "KILITLI" if is_device_locked(dev) else "-"))
-        echo("     aygit ornegi : %s" % dev["instance_id"])
+            t("state_locked") if is_device_locked(dev) else "-"))
+        echo(t("cli_inst", dev["instance_id"]))
         for h in dev["hardware_ids"]:
-            echo("     donanim id  : %s" % h)
+            echo(t("cli_hwid", h))
 
 
 def print_status():
     info = policy_info()
-    echo("Kisitlama politikasi (DenyDeviceIDs)      : %s"
-         % ("ACIK" if info["enabled"] == 1 else "kapali"))
-    echo("Zaten kurulu cihazlari sokme (Retroactive): %s"
-         % ("ACIK  <-- kotu, cihazini sokebilir!" if info["retroactive"] == 1
-            else "kapali (dogru olan budur)"))
+    echo(t("cli_pol", t("state_on") if info["enabled"] == 1 else t("state_off")))
+    echo(t("cli_retro",
+           t("cli_retro_bad") if info["retroactive"] == 1 else t("cli_retro_good")))
     if info["entries"]:
-        echo("Yasaklanan donanim ID'leri:")
+        echo(t("cli_denied_hdr"))
         for name in sorted(info["entries"], key=lambda x: (len(x), x)):
             echo("   [%s] %s" % (name, info["entries"][name]))
     else:
-        echo("Yasaklanan donanim ID'si yok.")
+        echo(t("cli_no_denied"))
     st = load_state()
-    echo("Program kaydi: %d aygit (%s)" % (len(st["entries"]), STATE_FILE))
+    echo(t("cli_state_hdr", len(st["entries"]), STATE_FILE))
     for inst, entry in st["entries"].items():
         snap = entry.get("snapshot") or {}
         echo("   %s | %s %s (%s)" % (entry.get("name"), snap.get("provider"),
                                      snap.get("version"), snap.get("inf_path")))
         echo("      -> %s" % inst)
-    echo("Windows Update surucu aramasi : %s" % wu_drivers_text())
-    echo("Otomatik denetim gorevi       : %s" % ("KURULU" if watchdog_status() else "yok"))
+    echo(t("cli_wu_lbl", wu_drivers_text()))
+    echo(t("cli_wd_lbl", t("cli_wd_inst") if watchdog_status() else t("cli_wd_none")))
+
+
+def _preparse_lang(argv):
+    seq = list(sys.argv[1:] if argv is None else argv)
+    for i, item in enumerate(seq):
+        if item == "--lang" and i + 1 < len(seq):
+            return seq[i + 1].lower()
+        if item.startswith("--lang="):
+            return item.split("=", 1)[1].lower()
+    return None
 
 
 def main(argv=None):
+    init_lang(_preparse_lang(argv))
     ap = argparse.ArgumentParser(
         prog=os.path.basename(APP_PATH),
-        description="%s v%s - belirli bir donanim icin Windows'un surucu "
-                    "degistirmesini engeller." % (APP_NAME, APP_VERSION),
+        description=t("cli_desc", t("app_name"), APP_VERSION),
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Ornekler:\n"
-               "  driver_lock.py                       grafik arayuz\n"
-               "  driver_lock.py --list                ses cihazlarini listele\n"
-               "  driver_lock.py --block               Realtek ALC1220'yi kilitle\n"
-               "  driver_lock.py --status              kilit durumunu goster\n"
-               "  driver_lock.py --check               surucun hala yerinde mi\n"
-               "  driver_lock.py --unblock             kilidi kaldir (geri al)\n"
-               "  driver_lock.py --temp-unlock 10      10 dk kilidi kaldir\n")
-    ap.add_argument("--list", action="store_true", help="ses cihazlarini listele")
-    ap.add_argument("--status", action="store_true", help="kilit/politika durumunu goster")
-    ap.add_argument("--block", action="store_true", help="secili aygiti kilitle")
-    ap.add_argument("--unblock", action="store_true", help="secili aygitin kilidini kaldir")
-    ap.add_argument("--unblock-all", action="store_true", help="tum kilitleri kaldir")
-    ap.add_argument("--temp-unlock", type=int, metavar="DAKIKA",
-                    help="kilidi N dakika kaldir, sonra geri koy")
-    ap.add_argument("--check", action="store_true", help="surucu/kilit denetimi yap")
+        epilog=t("cli_epilog"))
+    ap.add_argument("--list", action="store_true", help=t("arg_list"))
+    ap.add_argument("--status", action="store_true", help=t("arg_status"))
+    ap.add_argument("--block", action="store_true", help=t("arg_block"))
+    ap.add_argument("--unblock", action="store_true", help=t("arg_unblock"))
+    ap.add_argument("--unblock-all", action="store_true", help=t("arg_unblock_all"))
+    ap.add_argument("--temp-unlock", type=int, metavar=t("arg_temp_metavar"),
+                    help=t("arg_temp"))
+    ap.add_argument("--check", action="store_true", help=t("arg_check"))
     ap.add_argument("--restore-auto", action="store_true",
-                    help="--check ile birlikte: surucu degistiyse geri yukle")
-    ap.add_argument("--restore", action="store_true", help="kayitli surucu paketini geri yukle")
+                    help=t("arg_restore_auto"))
+    ap.add_argument("--restore", action="store_true", help=t("arg_restore"))
     ap.add_argument("--watchdog", choices=["install", "remove", "status"],
-                    help="saatlik otomatik denetim gorevi")
+                    help=t("arg_watchdog"))
     ap.add_argument("--wu-drivers", choices=["on", "off", "status"],
-                    help="Windows Update surucu aramasi (TUM sistemi etkiler!)")
-    ap.add_argument("--shortcut", action="store_true", help="masaustune kisayol ekle")
-    ap.add_argument("--gpupdate", action="store_true",
-                    help="politikalari hemen yenile (gpupdate /force)")
-    ap.add_argument("--id", dest="dev_id", metavar="ID",
-                    help="aygit ornegi veya donanim ID'si (belirterek secmek icin)")
-    ap.add_argument("--dry-run", action="store_true",
-                    help="hicbir sey yazmadan ne yapacagini goster")
-    ap.add_argument("--no-elevate", action="store_true", help="yonetici olmaya calisma")
+                    help=t("arg_wu"))
+    ap.add_argument("--shortcut", action="store_true", help=t("arg_shortcut"))
+    ap.add_argument("--gpupdate", action="store_true", help=t("arg_gpupdate"))
+    ap.add_argument("--id", dest="dev_id", metavar="ID", help=t("arg_id"))
+    ap.add_argument("--dry-run", action="store_true", help=t("arg_dry"))
+    ap.add_argument("--no-elevate", action="store_true", help=t("arg_no_elevate"))
+    ap.add_argument("--lang", choices=list(SUPPORTED_LANGS), help=t("arg_lang"))
     ap.add_argument("--selftest", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+
+    if args.lang:
+        set_lang(args.lang)
 
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1364,7 +1835,7 @@ def main(argv=None):
         if not is_admin() and not args.no_elevate:
             if relaunch_elevated(gui=True):
                 return 0
-            echo("Yonetici yetkisi verilmedi; arayuz salt-okunur calisacak.")
+            echo(t("cli_ro_gui"))
         run_gui()
         return 0
 
@@ -1377,7 +1848,7 @@ def main(argv=None):
     if needs_admin and not is_admin() and not args.dry_run:
         if not args.no_elevate and relaunch_elevated():
             return 0
-        echo("HATA: bu islem icin yonetici yetkisi gerekli (UAC penceresini onayla).")
+        echo(t("cli_need_admin"))
         return 2
 
     if args.list:
@@ -1386,34 +1857,32 @@ def main(argv=None):
         print_status()
     if args.block:
         dev = pick_device(args.dev_id)
-        echo("Aygit        : %s" % dev["name"])
-        echo("Aygit ornegi : %s" % dev["instance_id"])
+        echo(t("cli_dev", dev["name"]))
+        echo(t("cli_inst", dev["instance_id"]))
         add_lock(dev, dry=args.dry_run)
         if not args.dry_run:
-            echo("KILITLENDI. Kesinlestirmek icin: python driver_lock.py --gpupdate "
-                 "veya bilgisayari yeniden baslat.")
+            echo(t("cli_locked_ok"))
         else:
-            echo("DRY-RUN: hicbir sey yazilmadi.")
+            echo(t("cli_dry_none"))
     if args.unblock:
         dev = pick_device(args.dev_id)
-        echo("Aygit ornegi : %s" % dev["instance_id"])
+        echo(t("cli_inst", dev["instance_id"]))
         remove_lock(dev, dry=args.dry_run)
-        echo("KILIT KALDIRILDI." if not args.dry_run else "DRY-RUN: hicbir sey silinmedi.")
+        echo(t("cli_unlocked_ok") if not args.dry_run else t("cli_dry_nodel"))
     if args.unblock_all:
         for inst in list(load_state()["entries"].keys()):
             dev = find_device(inst)
             if dev:
                 remove_lock(dev, dry=args.dry_run)
-        echo("TUM KILITLER KALDIRILDI.")
+        echo(t("cli_all_unlocked"))
     if args.temp_unlock is not None:
         dev = pick_device(args.dev_id)
         remove_lock(dev)
-        echo("Kilit %d dakiligina kaldirildi. Simdi kendi surucunu kurabilirsin."
-             % args.temp_unlock)
-        echo("Bu pencereyi KAPATMA; sure bitince kilit geri konacak.")
+        echo(t("cli_temp_ok", args.temp_unlock))
+        echo(t("cli_temp_keep"))
         time.sleep(max(1, args.temp_unlock) * 60)
         add_lock(find_device(dev["instance_id"]) or dev)
-        echo("Kilit geri kondu.")
+        echo(t("log_relocked"))
     if args.check:
         def both(msg):
             watch_log(msg)
@@ -1428,9 +1897,9 @@ def main(argv=None):
     elif args.watchdog == "remove":
         watchdog_remove()
     elif args.watchdog == "status":
-        echo("Otomatik denetim gorevi: %s" % ("KURULU" if watchdog_status() else "yok"))
+        echo(t("cli_wd_lbl", t("cli_wd_inst") if watchdog_status() else t("cli_wd_none")))
     if args.wu_drivers == "status":
-        echo("Windows Update surucu aramasi: %s" % wu_drivers_status())
+        echo(t("cli_wu_status", wu_drivers_status()))
     elif args.wu_drivers == "off":
         wu_drivers_set(False)
     elif args.wu_drivers == "on":
@@ -1448,7 +1917,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         sys.exit(130)
     except Exception as exc:
-        echo("HATA: %s" % exc)
+        echo(t("cli_err", exc))
         traceback.print_exc()
         sys.exit(1)
 

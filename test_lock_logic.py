@@ -123,6 +123,18 @@ dl.wu_drivers_set(True)
 check(dl.reg_get_dword(dl.WU_SEARCH_KEY, "SearchOrderConfig") == 1, "eski deger geri kondu")
 check(dl.reg_get_dword(dl.WU_POLICY_KEY, "DoNotIncludeDrivers") is None, "DoNotIncludeDrivers silindi")
 
+print("== 7) Dil destegi (TR / EN) ==")
+tr_keys = set(dl.STRINGS["tr"].keys())
+en_keys = set(dl.STRINGS["en"].keys())
+check(tr_keys == en_keys, "TR ve EN cevirileri birebir ayni anahtarlara sahip")
+dl.set_lang("en")
+check(dl.CURRENT_LANG == "en", "dil 'en' olarak ayarlandi")
+check(dl.t("btn_lock") == "Lock Device", "EN ceviri donuyor")
+check(dl.init_lang() == "en", "kayitli dil durum dosyasindan okunuyor")
+dl.set_lang("tr")
+check(dl.CURRENT_LANG == "tr", "dil 'tr' olarak ayarlandi")
+check(dl.t("btn_lock") == "Kilitle", "TR ceviri donuyor")
+
 wipe()
 if os.path.exists(dl.STATE_FILE):
     os.remove(dl.STATE_FILE)
